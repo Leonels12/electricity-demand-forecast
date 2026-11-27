@@ -33,9 +33,9 @@ CLEAN_DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" 
 
 def load_clean_data() -> pd.DataFrame:
     """Downloads and builds data/processed/clean_hourly.csv on first run, so
-    `python -m src.run` alone is the whole reproduce path (PROJECT.md section
-    2: "a fresh clone runs end to end with at most 3 commands") - on later
-    runs it just re-reads the already-built file instead of re-downloading."""
+    `python -m src.run` alone is the whole reproduce path (a fresh clone runs
+    end to end in 3 commands) - on later runs it just re-reads the
+    already-built file instead of re-downloading."""
     if not CLEAN_DATA_PATH.exists():
         print("No processed dataset found - downloading raw data and building it now "
               "(one-off; later runs will just read the saved file).")
@@ -49,11 +49,11 @@ def evaluate_baselines(df: pd.DataFrame) -> pd.DataFrame:
     """
     Fit and evaluate the three baselines on the VALIDATION period only.
 
-    Per PROJECT.md rule 7, the test period is touched once at the end, after
-    every model (baselines included) has been finalised - so this step never
-    looks at test, even though the baselines have no hyperparameters to
-    overfit. Keeping that rule absolute, rather than making a "baselines are
-    safe" exception, keeps the final test-set comparison meaningful.
+    The test period is touched once at the end, after every model (baselines
+    included) has been finalised - so this step never looks at test, even
+    though the baselines have no hyperparameters to overfit. Keeping that
+    rule absolute, rather than making a "baselines are safe" exception, keeps
+    the final test-set comparison meaningful.
     """
     train, val, _test = default_split(df)
 
@@ -108,9 +108,9 @@ def evaluate_gbm(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     """
     Light hyperparameter search for LightGBM, selected on the VALIDATION
     set only (never test, same rule as every other model). A small, readable
-    manual grid rather than an automated search tool, per PROJECT.md section
-    8 ("prefer simple, readable code" / "do not add libraries ... I did not
-    ask for" - no optuna/hyperopt etc. for a handful of candidates).
+    manual grid rather than an automated search tool, to keep the code
+    simple and avoid pulling in a tuning library (optuna/hyperopt etc.) for
+    a handful of candidates.
 
     Returns the metrics row for the best candidate and its feature
     importances (for a sanity check, milestone 5).
@@ -233,7 +233,7 @@ def backtest_expanding_window(df: pd.DataFrame, n_folds: int = 12) -> pd.DataFra
 def final_test_evaluation(df: pd.DataFrame) -> tuple[pd.DataFrame, GradientBoostingModel]:
     """
     The one and only time the test period (2025-11-27 to 2026-11-26) is
-    touched (PROJECT.md rule 7). Every model uses the hyperparameters
+    touched. Every model uses the hyperparameters
     already chosen on validation in earlier milestones - nothing is tuned
     here. Each model is refit on train+validation combined (not train alone)
     before predicting on test, so the final numbers use all the

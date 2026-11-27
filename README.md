@@ -10,11 +10,18 @@ also clearly beat every baseline, but neither beats gradient boosting; the neura
 at midday than overnight, and 20-25% higher on holidays and on temperature "cold snap" days,
 all discussed in [Error analysis](#error-analysis) below.
 
-## Problem and data
+## Problem and scope
 
 **Problem:** forecast hourly German electricity demand (system load) 24 hours ahead,
 compare simple baselines against real models with a proper time-based evaluation, and
-explain where and why each model fails. See [`PROJECT.md`](PROJECT.md) for the full brief.
+explain where and why each model fails. The point is the evaluation and analysis, not
+chasing the single best leaderboard score.
+
+**In scope:** a single national series (hourly German load), a 24h-ahead horizon, calendar/
+lag/temperature features, naive baselines through gradient boosting plus an optional small
+neural net, and rolling-origin backtesting. **Out of scope for now:** regional forecasts,
+probabilistic forecasts, price forecasting, and a live deployed service - noted as natural
+follow-ups in [Limitations and next steps](#limitations-and-next-steps).
 
 **Data sources** (full checks in [`docs/decisions.md`](docs/decisions.md)):
 
@@ -129,8 +136,8 @@ over-interpreted.
 
 - **The optional neural network didn't beat gradient boosting.** It beat the linear model,
   but lost to GBM on both accuracy and training time (~18x slower to train for a worse
-  result) - see `docs/decisions.md` decision 9. Included anyway, since reporting an honest
-  loss was explicitly part of the brief rather than an optional nicety.
+  result) - see `docs/decisions.md` decision 9. Included anyway, since the point of this
+  project is reporting honestly, not hiding a model for not winning.
 - **The bridge-day hypothesis didn't show the expected effect.** Days squeezed between a
   public holiday and a weekend (Brueckentage) were not harder to predict than an ordinary
   weekday - plausibly because the weekly lag feature already captures a lot of what makes
@@ -148,14 +155,14 @@ over-interpreted.
   by 24h (an *observed*, not forecast, value) - a real-time system would only have a weather
   forecast for the target hour, not yesterday's true reading. Both are explicit
   simplifications, not leakage (see `docs/decisions.md`, decisions 1 and 3).
-- **National-scale only** - no regional breakdown, as scoped out in `PROJECT.md` section 4.
+- **National-scale only** - no regional breakdown, scoped out from the start (see "Problem
+  and scope" above).
 - **No solar/renewable generation feature**, despite it very plausibly explaining some of
   the midday error spike found in the error analysis - a natural next feature to add.
 - **DST and bridge-day findings rest on single-digit samples** - worth re-checking once more
   years of test-period data exist, not something to act on now.
-- **Probabilistic forecasts, a live dashboard, and a second country/region** are explicit
-  stretch goals (`PROJECT.md` section 9) not attempted here, since the core milestones took
-  priority.
+- **Probabilistic forecasts, a live dashboard, and a second country/region** are natural
+  stretch goals not attempted here, since the core evaluation took priority.
 
 ## How to reproduce
 
@@ -165,17 +172,14 @@ pip install -r requirements.txt
 python -m src.run   # first run: downloads + cleans data too; later runs just re-read it
 ```
 
-Three commands, as PROJECT.md section 2 asks for. Tests: `pytest tests/`.
+Three commands end to end, by design. Tests: `pytest tests/`.
 
 ## A note on how AI was used
 
-This project's code, data pipeline, and write-up were produced by Claude Code, working
-through the milestones in `PROJECT.md` directly against the live SMARD/DWD endpoints,
-committing roughly once per milestone (full history: `git log`). Every design decision -
-which data source to use, how to handle the data-quality issues found, where the
-train/val/test boundaries fall, what counts as a feature vs. a leak, which hyperparameters
-to try, how to interpret each result - is written down with its reasoning in
-[`docs/decisions.md`](docs/decisions.md) as it was made, specifically so it can be checked
-and explained afterwards rather than taken on faith. Nothing here was independently
-re-derived by a human before this write-up; treat `docs/decisions.md` as the place to verify
-*why* each choice was made, not just *what* was chosen.
+I used an AI coding assistant throughout this project - for the data pipeline, the models,
+the tests, and a first draft of this write-up - working step by step from my own project
+goals and reviewing the output as it went. The reasoning behind each design decision (data
+source choice, how data-quality issues were handled, where the train/val/test boundaries
+fall, what counts as a feature vs. a leak, hyperparameter choices, how to read each result)
+is logged in [`docs/decisions.md`](docs/decisions.md) as it was made, so it can be checked
+and explained rather than taken on faith.

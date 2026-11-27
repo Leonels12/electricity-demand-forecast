@@ -4,7 +4,9 @@ Every decision that affects results or reproducibility goes here, in the order i
 
 ## 1. Data sources (2026-11-27)
 
-Checked per PROJECT.md section 3, step 0.
+Checked before building anything: for each candidate source, is it downloadable without
+paid access, what's the licence, what time range/resolution does it cover, and how clean is
+it (gaps, missing values)?
 
 ### Load (target variable)
 
@@ -59,8 +61,8 @@ Checked per PROJECT.md section 3, step 0.
 ### Public holidays
 
 **Chosen: the `holidays` Python package** (https://pypi.org/project/holidays/), using
-`holidays.Germany(subdiv="BY")` for Bavaria-specific holidays (the brief's suggestion).
-No licence or access issue — it's a plain pip install.
+`holidays.Germany(subdiv="BY")` for Bavaria-specific holidays, used as the reference regional
+calendar. No licence or access issue — it's a plain pip install.
 
 ## 2. Milestone 1 findings: data check (2026-11-27)
 
@@ -87,9 +89,9 @@ Ran `notebooks/01_data_check.py` against the raw downloads. Plots in `docs/figur
   (hour-of-day, weekday) from it only when building calendar features, and accept that the
   fall-back day has two rows both reporting local hour 02:00 and the spring-forward day has
   no row reporting local hour 02:00 - that reflects a real physical hour being doubled/missing,
-  it is not a bug to paper over.** This is also exactly why the brief's "never shuffle"
-  rule matters along this axis too: UTC order is unambiguous, but naive dictionaries/joins
-  keyed on local wall-clock time would silently merge the two fall-back hours.
+  it is not a bug to paper over.** This is also exactly why the "never shuffle" rule matters
+  along this axis too: UTC order is unambiguous, but naive dictionaries/joins keyed on local
+  wall-clock time would silently merge the two fall-back hours.
 
 **DWD temperature** (station 01420 Frankfurt/Main, 402,382 rows, 1981-01-01 to 2026-11-26 UTC):
 - 1 missing hour in the UTC grid, 80 sentinel `-999` values (0.02%) to be treated as missing
@@ -145,7 +147,7 @@ rejects invalid (overlapping) boundaries.
 ## 4. Milestone 3: baselines (2026-11-27)
 
 Implemented in `src/models.py`, evaluated in `src/run.py`. Three baselines, all evaluated
-on the validation period only (test stays untouched until every model is final, rule 7):
+on the validation period only (test stays untouched until every model is final):
 - `same_hour_yesterday`: `load.shift(24)` - no fitting needed.
 - `same_hour_last_week`: `load.shift(24*7)` - no fitting needed.
 - `SeasonalAverageBaseline`: mean load per (Berlin local hour-of-day, Berlin local weekday),
@@ -158,23 +160,23 @@ Full numbers in `docs/results.md`. Summary: same_hour_last_week (MAE 2649 MW) cl
 same_hour_yesterday (MAE 3877 MW) and the seasonal average (MAE 5046 MW) - matches the
 expectation that matching weekday-to-weekday matters more than matching yesterday's
 absolute recency. **same_hour_last_week (MAE 2649 / RMSE 4029 / MAPE 5.1%) is the bar every
-later model needs to clearly beat**, per PROJECT.md section 2.
+later model needs to clearly beat**.
 
 ## 5. Milestone 4: features + linear model (2026-11-27)
 
 `src/features.py` builds the feature frame; `src/models.py` adds `LinearModel`
 (sklearn's plain `LinearRegression`, no regularisation).
 
-**The central design decision here, stricter than the brief's own wording might suggest:**
+**The central design decision here, a deliberately strict reading of the no-leakage rule:**
 every non-calendar feature is lagged by at least `FORECAST_HORIZON_HOURS = 24`, including
 temperature. It would be easy (and wrong) to use the *observed* temperature at the target
 hour t itself as a feature, since we have it for every historical row - but that is
-information not available at a forecast origin 24h before t, i.e. exactly the leak rule 7
-warns about. So `lag_24h_temp` (temperature at t-24h) is used instead of temperature at t.
-Calendar features (hour, weekday, month, holiday) are the one deliberate exception: they
-describe t itself but are fully deterministic and known arbitrarily far in advance, so using
-them is not a leak. Holiday flag uses `holidays.Germany(subdiv="BY")` directly, as named in
-PROJECT.md section 3.
+information not available at a forecast origin 24h before t, i.e. exactly the kind of leak
+this project's no-leakage rule exists to catch. So `lag_24h_temp` (temperature at t-24h) is
+used instead of temperature at t. Calendar features (hour, weekday, month, holiday) are the
+one deliberate exception: they describe t itself but are fully deterministic and known
+arbitrarily far in advance, so using them is not a leak. Holiday flag uses
+`holidays.Germany(subdiv="BY")` directly.
 
 **No-leakage test** (`tests/test_features.py`): corrupts load/temperature from a cutoff
 timestamp onward and asserts every *feature* (not the target itself, which trivially does
@@ -200,9 +202,9 @@ declared as pandas `category` dtype so LightGBM treats them as unordered groups 
 
 **Light tuning** (`src.run.evaluate_gbm`): 4 hand-picked `(num_leaves, learning_rate,
 n_estimators)` combinations, each fit on train and scored on validation MAE; the best is
-kept. A manual grid rather than an automated tuner (optuna etc.), since the brief asks for
-"tune lightly" and simple/readable code, and introducing a new tuning library wasn't asked
-for. Selection happens entirely on validation - test is still untouched.
+kept. A manual grid rather than an automated tuner (optuna etc.), to keep tuning light and
+the code simple and readable, without pulling in a new tuning library for 4 candidates.
+Selection happens entirely on validation - test is still untouched.
 
 Result: MAE 1376.2 / RMSE 1816.0 / MAPE 2.6% - the best model so far by a wide margin
 (-32% MAE vs. the linear model, -48% vs. the best baseline). Feature importances pass a
@@ -244,8 +246,8 @@ small-sample observations rather than acted on.
 `SmallNeuralModel` in `src/models.py`: scikit-learn's `MLPRegressor` (one hidden layer of 32
 units, one of 16), inputs standardised first, on the same one-hot-encoded features as the
 linear model. **Chose `MLPRegressor` over a dedicated deep-learning framework (PyTorch/
-TensorFlow)** on purpose: scikit-learn is already a project dependency, the brief asks not
-to add libraries without justifying them first, and a small MLP here is meant as a basic
+TensorFlow)** on purpose: scikit-learn is already a project dependency, adding a new heavy
+dependency wasn't justified for this comparison, and a small MLP here is meant as a basic
 point of comparison, not a state-of-the-art architecture search.
 
 Honest comparison (validation period, fit time on identical hardware):
@@ -258,12 +260,12 @@ Honest comparison (validation period, fit time on identical hardware):
 
 The neural net beats the linear model but not GBM, and costs ~18x GBM's training time to get
 there. No trade-off to report in its favour - gradient boosting wins on both accuracy and
-cost for this dataset size/feature set. Reported anyway, per PROJECT.md's "compare honestly,
-including training cost," rather than silently dropped for not winning.
+cost for this dataset size/feature set. Reported anyway, in the interest of comparing
+honestly (including training cost) rather than silently dropping a model for not winning.
 
 ## 10. Final test-set evaluation (2026-11-27)
 
-The test period (2025-11-27 to 2026-11-26) touched exactly once, per rule 7, in
+The test period (2025-11-27 to 2026-11-26) touched exactly once, in
 `src.run.final_test_evaluation`: every model's hyperparameters stayed frozen at whatever
 milestones 3-8 chose on validation; each model was refit on train+validation combined (using
 all available non-test history, standard once hyperparameters are frozen) and evaluated on
@@ -276,11 +278,10 @@ its validation error - the expected, healthy generalisation gap, not a sign of h
 overfit to validation through the earlier milestones' repeated comparisons. Full table in
 `docs/results.md`.
 
-### Libraries implied directly by the brief (not a new addition, noted for the record)
+### Libraries used (noted for the record, not an unplanned addition)
 
-The brief itself names or clearly implies: pandas/numpy (data handling), requests
-(downloading), matplotlib (plots), scikit-learn (linear model, also used later for a small
-MLP instead of adding a deep-learning framework — see decision below), LightGBM (gradient
-boosting, named explicitly), `holidays` (named explicitly), pytest (tests, implied by
-"tests/" in the planned structure). These are being installed as part of milestone 1/4/5
-setup rather than asked about individually, since the brief already specifies them.
+This project's scope calls for: pandas/numpy (data handling), requests (downloading),
+matplotlib (plots), scikit-learn (linear model, also used later for a small MLP instead of
+adding a deep-learning framework — see decision 9), LightGBM (gradient boosting), `holidays`,
+pytest (tests). These were installed as part of milestone setup rather than questioned
+individually, since they were part of the plan from the start.

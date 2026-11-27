@@ -1,6 +1,6 @@
 """
-No-leakage test (PROJECT.md rule 7): corrupt the data after a cutoff and
-check that features for timestamps safely before the cutoff are unaffected.
+No-leakage test: corrupt the data after a cutoff and check that features for
+timestamps safely before the cutoff are unaffected.
 This checks the rule by construction rather than by reading the code -
 it would fail just as well if someone later added a same-time-t feature
 (e.g. temperature at t instead of t-24h) without reading this file.

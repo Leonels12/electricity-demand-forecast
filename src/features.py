@@ -1,9 +1,9 @@
 """
-Feature engineering. The one rule that matters more than any other here
-(PROJECT.md rule 7): features for the target at time t may only use
-information available before t. Concretely, this project treats t-24h as the
-forecast origin everywhere (the brief's "next 24 hours" horizon), so every
-non-calendar feature is lagged by at least 24h - including temperature, which
+Feature engineering. The one rule that matters more than any other here:
+features for the target at time t may only use information available before
+t. Concretely, this project treats t-24h as the forecast origin everywhere
+(the "next 24 hours" horizon), so every non-calendar feature is lagged by at
+least 24h - including temperature, which
 it would be easy to (wrongly) take at time t itself, since we happen to have
 the *observed* value for every historical t. Calendar features (hour,
 weekday, month, holiday) are the one exception: they describe t itself but
@@ -22,7 +22,7 @@ import pandas as pd
 
 FORECAST_HORIZON_HOURS = 24
 LAG_WEEK_HOURS = 24 * 7
-HOLIDAY_SUBDIVISION = "BY"  # Bavaria, per PROJECT.md section 3
+HOLIDAY_SUBDIVISION = "BY"  # Bavaria, used as the reference regional calendar
 
 HOUR_CATEGORIES = list(range(24))
 WEEKDAY_CATEGORIES = list(range(7))

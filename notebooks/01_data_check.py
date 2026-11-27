@@ -1,10 +1,10 @@
 """
 Milestone 1: data check. Load the raw SMARD/DWD files, look for gaps,
 duplicates, outliers and daylight-saving issues, and produce plots. This is
-exploration only - nothing here is imported by the pipeline (see PROJECT.md
-section 5: "notebooks/ # exploration only, no logic that the pipeline depends
-on"). Written as a plain script rather than a .ipynb so it's easy to diff and
-re-run headlessly; the plots it writes to docs/figures/ are the artifact that
+exploration only - nothing here is imported by the pipeline (the notebooks/
+folder is for exploration, with no logic the pipeline depends on). Written as
+a plain script rather than a .ipynb so it's easy to diff and re-run
+headlessly; the plots it writes to docs/figures/ are the artifact that
 matters.
 """
 

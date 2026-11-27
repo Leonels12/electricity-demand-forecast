@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 # The project's one official split, used by every model so results are
-# comparable (PROJECT.md rule: "Same metric, same period for every model").
+# directly comparable (same metric, same period for every model).
 # Chosen so validation and test each cover exactly one full calendar year -
 # every hour-of-day/weekday/holiday/season appears in both, not just a
 # partial cycle - leaving ~9.9 years for training. See docs/decisions.md.
@@ -72,7 +72,7 @@ def rmse(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 
 def mape(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     """Only meaningful when y_true is never near zero - true for German
-    national load (tens of thousands of MW), per PROJECT.md section 2."""
+    national load (tens of thousands of MW)."""
     y_true, y_pred = np.asarray(y_true, dtype=float), np.asarray(y_pred, dtype=float)
     return float(np.mean(np.abs((y_true - y_pred) / y_true)) * 100)
 

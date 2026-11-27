@@ -2,8 +2,9 @@
 
 All numbers below (milestones 3-8) are on the **validation period** (2024-11-27 to
 2025-11-26). The final, one-time **test-set** table (2025-11-27 to 2026-11-26) is at the
-bottom, under "Final test-set evaluation" - produced exactly once, per PROJECT.md rule 7,
-after every model and hyperparameter choice below was already frozen.
+bottom, under "Final test-set evaluation" - produced exactly once, following this project's
+rule that the test set is touched only after every model and hyperparameter choice below is
+already frozen.
 
 ## Milestone 3: baselines
 
@@ -20,7 +21,7 @@ weekend comparisons depending on which day of the week the forecast origin falls
 seasonal average (a fixed historical mean per hour-of-day/weekday, no information about the
 specific day) is the weakest of the three, since it ignores trend, weather and any one-off
 events entirely - it is included as the bar every other model (baselines included) has to
-clear, per PROJECT.md section 2/6.
+clear.
 
 **Bar to beat going forward: MAE 2649 MW / RMSE 4029 MW / MAPE 5.1%** (same_hour_last_week,
 the best baseline).
@@ -101,7 +102,7 @@ GBM isn't just more accurate on average, it is also far more *consistent* month 
 while the naive baseline swings wildly depending on which part of the year it's evaluated
 on (expected - it has no way to adapt to e.g. a holiday or a cold snap that doesn't line up
 with "the same weekday last week"). This is exactly the kind of result single-split
-evaluation can hide, and part of why PROJECT.md asks for it.
+evaluation can hide, which is exactly why this backtest exists.
 
 ## Milestone 8 (optional): small neural network
 

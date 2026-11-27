@@ -1,6 +1,6 @@
-"""Baselines and models. Baselines first (PROJECT.md rule 7): if a later
-model can't clearly beat these, that's a result to report honestly, not a
-reason to hide the baseline."""
+"""Baselines and models. Baselines first: if a later model can't clearly
+beat these, that's a result to report honestly, not a reason to hide the
+baseline."""
 
 from __future__ import annotations
 
@@ -65,8 +65,7 @@ class LinearModel:
     """A thin wrapper around sklearn's LinearRegression - plain least-squares
     on the one-hot-encoded calendar features plus the lag features from
     src.features. No regularisation, no scaling: kept deliberately simple
-    per PROJECT.md section 8 ("prefer simple, readable code"); revisit only
-    if coefficients turn out unstable."""
+    and readable; revisit only if coefficients turn out unstable."""
 
     def __init__(self):
         self.model = LinearRegression()
@@ -114,7 +113,7 @@ class GradientBoostingModel:
 
 class SmallNeuralModel:
     """
-    Optional stretch model (PROJECT.md milestone 8). A small MLP
+    Optional stretch model. A small MLP
     (scikit-learn's MLPRegressor) on the same one-hot-encoded features as
     the linear model, with inputs standardised first since neural nets are
     sensitive to feature scale in a way trees and plain least squares are
