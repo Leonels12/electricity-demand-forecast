@@ -101,6 +101,47 @@ expected U/V shape - higher load at both cold and hot temperatures, minimum dema
 15-20°C - which also confirms the two series are correctly time-aligned after merging (a
 timestamp bug would most likely show up as a shapeless cloud instead).
 
+## 3. Milestone 2: cleaning + split (2026-11-27)
+
+**Cleaning** (`src/data.py: clean_load`, `clean_temperature`, `build_clean_dataset`):
+- Load: trim the leading/trailing null padding found in milestone 1. The function raises
+  instead of silently filling if any *interior* null ever appears, so a genuine future gap
+  can't pass through unnoticed.
+- Temperature: replace the `-999` sentinel with NaN, reindex to a complete hourly grid, then
+  linearly interpolate gaps up to 48 hours. Rebuilding surfaced two station outages inside our
+  date range not visible in the milestone-1 summary stats: **2025-05-04 00:00 to 2025-05-05
+  09:00 (34h)** and **2025-11-20 20:00 to 2025-11-21 05:00 (10h)**. A 6-hour limit (the
+  original milestone-1 choice) left both as NaN; raising it to 48h fills them via linear
+  interpolation. **Known limitation, recorded here on purpose:** linear interpolation of
+  *observed* temperature over up to 2 days is a reasonable approximation for a smoothly
+  varying quantity, but a real-time forecasting system would only have had a temperature
+  *forecast* for those hours, not the eventual true value - this project is evaluating
+  temperature as a feature once observed, not reproducing what a live system could have
+  known at the time. A further 10-hour gap at the very end (2026-11-27 00:00-09:00) is DWD's
+  own recent-data publication lag, not a station fault - trimmed the same way the load series'
+  trailing edge was trimmed.
+- Result: `data/processed/clean_hourly.csv`, 104,353 rows, 2014-12-31 23:00 to 2026-11-26
+  23:00 UTC, no remaining nulls in either column (the loader raises if that's ever untrue).
+
+**Split** (`src/evaluate.py: time_split`, `default_split`):
+- One official split used by every model from here on, chosen by calendar date, never by
+  row count or shuffling:
+  - train: 2014-12-31 to 2024-11-26 (86,833 hours, ~9.9 years)
+  - validation: 2024-11-27 to 2025-11-26 (8,760 hours, exactly 1 year)
+  - test: 2025-11-27 to 2026-11-26 (8,760 hours, exactly 1 year)
+- Validation and test each cover exactly one full calendar year on purpose, so every
+  hour-of-day, weekday/weekend and seasonal/holiday pattern appears in both - a 3- or 6-month
+  slice could land entirely in winter or entirely in summer and give a misleadingly
+  optimistic or pessimistic picture.
+- `time_split` refuses a non-chronologically-sorted index and refuses boundaries that would
+  make the three periods overlap, so the "never shuffle" rule is enforced in code, not just
+  in a comment.
+
+**Tests added** (`tests/test_evaluate.py`): MAE/RMSE/MAPE against hand-computed values, an
+RMSE >= MAE sanity check, and split tests confirming the three periods are consecutive,
+non-overlapping and internally sorted, plus that `time_split` rejects shuffled input and
+rejects invalid (overlapping) boundaries.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests
