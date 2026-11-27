@@ -215,7 +215,7 @@ history is co-authored by it. Specifically:
 - **My part:** I defined the problem, the scope, the milestones and the evaluation rules (no
   leakage, time-based splits only, test set touched once, baselines first, report what
   doesn't work) in a brief I drafted with help from an AI assistant. After the build I read
-  through the code and the docs, and I understand most of it.
+  through the code and the docs.
 - **Claude Code's part:** all of the code (data download and cleaning, features, models,
   backtest, tests, analysis scripts), running the analysis against the live SMARD/DWD data,
   the individual design decisions (logged with their reasoning in
