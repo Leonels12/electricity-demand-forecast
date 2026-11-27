@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.data import build_clean_dataset, download_dwd_temperature, download_smard_load
 from src.evaluate import (
     SPLIT_TEST_START,
     SPLIT_VAL_START,
@@ -31,6 +32,16 @@ CLEAN_DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" 
 
 
 def load_clean_data() -> pd.DataFrame:
+    """Downloads and builds data/processed/clean_hourly.csv on first run, so
+    `python -m src.run` alone is the whole reproduce path (PROJECT.md section
+    2: "a fresh clone runs end to end with at most 3 commands") - on later
+    runs it just re-reads the already-built file instead of re-downloading."""
+    if not CLEAN_DATA_PATH.exists():
+        print("No processed dataset found - downloading raw data and building it now "
+              "(one-off; later runs will just read the saved file).")
+        download_smard_load()
+        download_dwd_temperature(station_id="01420")
+        build_clean_dataset()
     return pd.read_csv(CLEAN_DATA_PATH, parse_dates=["timestamp_utc"], index_col="timestamp_utc")
 
 
@@ -219,6 +230,45 @@ def backtest_expanding_window(df: pd.DataFrame, n_folds: int = 12) -> pd.DataFra
     return pd.DataFrame(records)
 
 
+def final_test_evaluation(df: pd.DataFrame) -> tuple[pd.DataFrame, GradientBoostingModel]:
+    """
+    The one and only time the test period (2025-11-27 to 2026-11-26) is
+    touched (PROJECT.md rule 7). Every model uses the hyperparameters
+    already chosen on validation in earlier milestones - nothing is tuned
+    here. Each model is refit on train+validation combined (not train alone)
+    before predicting on test, so the final numbers use all the
+    non-test data available, not just the original ~9.9-year train slice -
+    standard practice once hyperparameters are frozen, and still a single,
+    final, honest test-set look.
+    """
+    feat = build_feature_frame(df)
+    test_start = pd.Timestamp(SPLIT_TEST_START, tz="UTC")
+    trainval_feat = feat.loc[feat.index < test_start]
+    test_feat = feat.loc[feat.index >= test_start]
+
+    X_trainval, y_trainval = trainval_feat.drop(columns="y"), trainval_feat["y"]
+    X_test, y_test = test_feat.drop(columns="y"), test_feat["y"]
+    X_trainval_lin, X_test_lin = encode_for_linear_model(trainval_feat), encode_for_linear_model(test_feat)
+
+    load_trainval = df["load_mw"].loc[df.index < test_start]
+
+    preds = {
+        "same_hour_yesterday": naive_same_hour_yesterday(df["load_mw"]).loc[test_feat.index],
+        "same_hour_last_week": naive_same_hour_last_week(df["load_mw"]).loc[test_feat.index],
+        "seasonal_average": SeasonalAverageBaseline().fit(load_trainval).predict(test_feat.index),
+        "linear": LinearModel().fit(X_trainval_lin, y_trainval).predict(X_test_lin),
+        "small_neural_net": SmallNeuralModel().fit(X_trainval_lin, y_trainval).predict(X_test_lin),
+    }
+    gbm = GradientBoostingModel(num_leaves=63, learning_rate=0.03, n_estimators=500).fit(X_trainval, y_trainval)
+    preds["gbm"] = gbm.predict(X_test)
+
+    rows = [
+        {"model": name, "mae": mae(y_test, p), "rmse": rmse(y_test, p), "mape_%": mape(y_test, p)}
+        for name, p in preds.items()
+    ]
+    return pd.DataFrame(rows).set_index("model"), gbm
+
+
 def main():
     df = load_clean_data()
     print(f"Loaded {len(df)} rows: {df.index.min()} to {df.index.max()}")
@@ -237,6 +287,10 @@ def main():
     backtest_df = backtest_expanding_window(df)
     summary = backtest_df.groupby("model")[["mae", "rmse"]].agg(["mean", "std"])
     print(summary.round(1))
+
+    print("\n=== FINAL test-set evaluation (2025-11-27 to 2026-11-26) - touched once ===")
+    test_results, _final_gbm = final_test_evaluation(df)
+    print(test_results.round(2))
 
 
 if __name__ == "__main__":

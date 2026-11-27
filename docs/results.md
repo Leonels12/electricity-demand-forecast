@@ -1,9 +1,9 @@
 # Results (running log)
 
-All numbers below are on the **validation period** (2024-11-27 to 2025-11-26) unless
-stated otherwise. The test period (2025-11-27 to 2026-11-26) is touched once, at the end,
-per PROJECT.md rule 7 - this file will get a final test-set table once every model is
-finalised, not before.
+All numbers below (milestones 3-8) are on the **validation period** (2024-11-27 to
+2025-11-26). The final, one-time **test-set** table (2025-11-27 to 2026-11-26) is at the
+bottom, under "Final test-set evaluation" - produced exactly once, per PROJECT.md rule 7,
+after every model and hyperparameter choice below was already frozen.
 
 ## Milestone 3: baselines
 
@@ -120,3 +120,29 @@ far cheaper to train here - there is no training-cost vs. accuracy trade-off in 
 net's favour to report, only a straightforward loss on both axes. Kept in the final
 comparison anyway, exactly to be able to say this plainly rather than omit a model that
 didn't win.
+
+## Final test-set evaluation (touched once, 2025-11-27 to 2026-11-26)
+
+Every model refit on train+validation combined (hyperparameters frozen from the milestones
+above - nothing tuned against this table). Code: `src.run.final_test_evaluation`.
+
+| model | MAE (MW) | RMSE (MW) | MAPE (%) |
+|---|---|---|---|
+| same_hour_yesterday | 3890.2 | 5710.7 | 7.39 |
+| same_hour_last_week | 2837.6 | 4062.9 | 5.34 |
+| seasonal_average | 5213.4 | 6304.8 | 9.95 |
+| linear | 2081.3 | 2720.8 | 4.01 |
+| small_neural_net | 1609.0 | 2094.7 | 3.04 |
+| **gbm** | **1486.7** | **1937.6** | **2.80** |
+
+**Headline result: GBM beats the best baseline (same_hour_last_week) by 47.6% on MAE
+(1486.7 vs 2837.6 MW) on held-out test data it never influenced in any way** - not through
+training, not through hyperparameter selection, not through feature or model choices (all of
+which were decided on validation/backtest results only, milestones 3-8).
+
+**The validation-period ranking holds up exactly on test** (gbm < small_neural_net < linear <
+same_hour_last_week < same_hour_yesterday < seasonal_average, both periods), and every
+model's test MAE is close to - mostly slightly worse than - its validation MAE (e.g. gbm:
+1376.2 -> 1486.7, linear: 2035.5 -> 2081.3). A small, consistent gap like this is the
+expected, healthy generalisation gap of a model that wasn't overfit to validation through
+excessive re-tuning; a large or inconsistent gap would have been the bigger concern.

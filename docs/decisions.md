@@ -261,6 +261,21 @@ there. No trade-off to report in its favour - gradient boosting wins on both acc
 cost for this dataset size/feature set. Reported anyway, per PROJECT.md's "compare honestly,
 including training cost," rather than silently dropped for not winning.
 
+## 10. Final test-set evaluation (2026-11-27)
+
+The test period (2025-11-27 to 2026-11-26) touched exactly once, per rule 7, in
+`src.run.final_test_evaluation`: every model's hyperparameters stayed frozen at whatever
+milestones 3-8 chose on validation; each model was refit on train+validation combined (using
+all available non-test history, standard once hyperparameters are frozen) and evaluated on
+test a single time.
+
+**Result: GBM, MAE 1486.7 / RMSE 1937.6 / MAPE 2.80%, beats the best baseline
+(same_hour_last_week, MAE 2837.6) by 47.6%.** The full validation-period model ranking holds
+up exactly on test, and every model's test error is close to (mostly slightly worse than)
+its validation error - the expected, healthy generalisation gap, not a sign of having
+overfit to validation through the earlier milestones' repeated comparisons. Full table in
+`docs/results.md`.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests
