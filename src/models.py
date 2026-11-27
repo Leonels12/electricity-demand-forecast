@@ -5,6 +5,7 @@ reason to hide the baseline."""
 from __future__ import annotations
 
 import pandas as pd
+from sklearn.linear_model import LinearRegression
 
 
 def naive_same_hour_yesterday(load: pd.Series) -> pd.Series:
@@ -53,3 +54,21 @@ class SeasonalAverageBaseline:
         # with a multi-year training set, but guarded anyway) falls back to
         # the overall training mean rather than silently producing NaN.
         return pred.fillna(self.global_mean_).astype(float)
+
+
+class LinearModel:
+    """A thin wrapper around sklearn's LinearRegression - plain least-squares
+    on the one-hot-encoded calendar features plus the lag features from
+    src.features. No regularisation, no scaling: kept deliberately simple
+    per PROJECT.md section 8 ("prefer simple, readable code"); revisit only
+    if coefficients turn out unstable."""
+
+    def __init__(self):
+        self.model = LinearRegression()
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> "LinearModel":
+        self.model.fit(X, y)
+        return self
+
+    def predict(self, X: pd.DataFrame) -> pd.Series:
+        return pd.Series(self.model.predict(X), index=X.index)

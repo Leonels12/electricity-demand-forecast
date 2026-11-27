@@ -8,7 +8,13 @@ from pathlib import Path
 import pandas as pd
 
 from src.evaluate import default_split, mae, mape, rmse
-from src.models import SeasonalAverageBaseline, naive_same_hour_last_week, naive_same_hour_yesterday
+from src.features import build_feature_frame, encode_for_linear_model
+from src.models import (
+    LinearModel,
+    SeasonalAverageBaseline,
+    naive_same_hour_last_week,
+    naive_same_hour_yesterday,
+)
 
 CLEAN_DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" / "clean_hourly.csv"
 
@@ -49,12 +55,29 @@ def evaluate_baselines(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).set_index("model")
 
 
+def evaluate_linear_model(df: pd.DataFrame) -> pd.DataFrame:
+    """Fit the linear model on train features, evaluate on validation only
+    (same rule as evaluate_baselines: test stays untouched until the end)."""
+    feat = build_feature_frame(df)
+    train_feat, val_feat, _test_feat = default_split(feat)
+
+    X_train, y_train = encode_for_linear_model(train_feat), train_feat["y"]
+    X_val, y_val = encode_for_linear_model(val_feat), val_feat["y"]
+
+    model = LinearModel().fit(X_train, y_train)
+    y_pred = model.predict(X_val)
+
+    return pd.DataFrame(
+        [{"model": "linear", "mae": mae(y_val, y_pred), "rmse": rmse(y_val, y_pred), "mape_%": mape(y_val, y_pred)}]
+    ).set_index("model")
+
+
 def main():
     df = load_clean_data()
     print(f"Loaded {len(df)} rows: {df.index.min()} to {df.index.max()}")
 
-    print("\n=== Baselines, evaluated on validation period (2024-11-27 to 2025-11-26) ===")
-    results = evaluate_baselines(df)
+    print("\n=== Validation period (2024-11-27 to 2025-11-26) ===")
+    results = pd.concat([evaluate_baselines(df), evaluate_linear_model(df)])
     print(results.round(1))
 
 

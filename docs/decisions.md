@@ -160,6 +160,37 @@ expectation that matching weekday-to-weekday matters more than matching yesterda
 absolute recency. **same_hour_last_week (MAE 2649 / RMSE 4029 / MAPE 5.1%) is the bar every
 later model needs to clearly beat**, per PROJECT.md section 2.
 
+## 5. Milestone 4: features + linear model (2026-11-27)
+
+`src/features.py` builds the feature frame; `src/models.py` adds `LinearModel`
+(sklearn's plain `LinearRegression`, no regularisation).
+
+**The central design decision here, stricter than the brief's own wording might suggest:**
+every non-calendar feature is lagged by at least `FORECAST_HORIZON_HOURS = 24`, including
+temperature. It would be easy (and wrong) to use the *observed* temperature at the target
+hour t itself as a feature, since we have it for every historical row - but that is
+information not available at a forecast origin 24h before t, i.e. exactly the leak rule 7
+warns about. So `lag_24h_temp` (temperature at t-24h) is used instead of temperature at t.
+Calendar features (hour, weekday, month, holiday) are the one deliberate exception: they
+describe t itself but are fully deterministic and known arbitrarily far in advance, so using
+them is not a leak. Holiday flag uses `holidays.Germany(subdiv="BY")` directly, as named in
+PROJECT.md section 3.
+
+**No-leakage test** (`tests/test_features.py`): corrupts load/temperature from a cutoff
+timestamp onward and asserts every *feature* (not the target itself, which trivially does
+change at/after the cutoff by construction) for timestamps at or before the cutoff is
+byte-for-byte identical whether or not the future was corrupted. This checks the rule
+structurally rather than by re-reading the code, so it would also catch a future change
+that accidentally reintroduces a same-time-t feature.
+
+**One-hot encoding:** hour/weekday/month are one-hot encoded with a *fixed* category list
+(0-23, 0-6, 1-12) rather than `pd.get_dummies` on whatever values happen to appear in a
+given split, so train/val/test always produce the exact same columns in the exact same
+order - required for a fitted linear model to apply consistently across splits.
+
+Result (validation period): linear model MAE 2035.5 / RMSE 2654.9 / MAPE 4.0%, beating the
+best baseline (same_hour_last_week, MAE 2649) by ~23% on MAE. Full table in `docs/results.md`.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests
