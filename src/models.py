@@ -7,6 +7,8 @@ from __future__ import annotations
 import lightgbm as lgb
 import pandas as pd
 from sklearn.linear_model import LinearRegression
+from sklearn.neural_network import MLPRegressor
+from sklearn.preprocessing import StandardScaler
 
 CATEGORICAL_FEATURES = ["hour", "weekday", "month", "is_holiday"]
 
@@ -108,3 +110,31 @@ class GradientBoostingModel:
         return pd.Series(
             self.model.feature_importances_, index=self.model.feature_name_
         ).sort_values(ascending=False)
+
+
+class SmallNeuralModel:
+    """
+    Optional stretch model (PROJECT.md milestone 8). A small MLP
+    (scikit-learn's MLPRegressor) on the same one-hot-encoded features as
+    the linear model, with inputs standardised first since neural nets are
+    sensitive to feature scale in a way trees and plain least squares are
+    not. Deliberately small (one hidden layer, few units) - this project is
+    about comparing approaches honestly, not chasing the best possible
+    neural architecture; see docs/decisions.md for why MLPRegressor instead
+    of a dedicated deep learning framework.
+    """
+
+    def __init__(self, hidden_layer_sizes=(32, 16), **mlp_params):
+        self.scaler = StandardScaler()
+        params = dict(max_iter=500, random_state=0, early_stopping=True)
+        params.update(mlp_params)
+        self.model = MLPRegressor(hidden_layer_sizes=hidden_layer_sizes, **params)
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> "SmallNeuralModel":
+        X_scaled = self.scaler.fit_transform(X)
+        self.model.fit(X_scaled, y)
+        return self
+
+    def predict(self, X: pd.DataFrame) -> pd.Series:
+        X_scaled = self.scaler.transform(X)
+        return pd.Series(self.model.predict(X_scaled), index=X.index)

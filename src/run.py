@@ -3,6 +3,7 @@ reproduce steps). Each milestone adds a step here; nothing is removed, so
 this file is always the current state of the whole pipeline.
 """
 
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -21,6 +22,7 @@ from src.models import (
     GradientBoostingModel,
     LinearModel,
     SeasonalAverageBaseline,
+    SmallNeuralModel,
     naive_same_hour_last_week,
     naive_same_hour_yesterday,
 )
@@ -73,11 +75,21 @@ def evaluate_linear_model(df: pd.DataFrame) -> pd.DataFrame:
     X_train, y_train = encode_for_linear_model(train_feat), train_feat["y"]
     X_val, y_val = encode_for_linear_model(val_feat), val_feat["y"]
 
+    start = time.perf_counter()
     model = LinearModel().fit(X_train, y_train)
+    fit_seconds = time.perf_counter() - start
     y_pred = model.predict(X_val)
 
     return pd.DataFrame(
-        [{"model": "linear", "mae": mae(y_val, y_pred), "rmse": rmse(y_val, y_pred), "mape_%": mape(y_val, y_pred)}]
+        [
+            {
+                "model": "linear",
+                "mae": mae(y_val, y_pred),
+                "rmse": rmse(y_val, y_pred),
+                "mape_%": mape(y_val, y_pred),
+                "fit_seconds": fit_seconds,
+            }
+        ]
     ).set_index("model")
 
 
@@ -104,19 +116,57 @@ def evaluate_gbm(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
         dict(num_leaves=63, learning_rate=0.03, n_estimators=500),
     ]
 
-    best_mae, best_model, best_params = None, None, None
+    best_mae, best_model, best_params, best_fit_seconds = None, None, None, None
     for params in candidates:
+        start = time.perf_counter()
         model = GradientBoostingModel(**params).fit(X_train, y_train)
+        fit_seconds = time.perf_counter() - start
         candidate_mae = mae(y_val, model.predict(X_val))
         if best_mae is None or candidate_mae < best_mae:
-            best_mae, best_model, best_params = candidate_mae, model, params
+            best_mae, best_model, best_params, best_fit_seconds = candidate_mae, model, params, fit_seconds
 
     print(f"GBM: best params on validation = {best_params}")
     y_pred = best_model.predict(X_val)
     results = pd.DataFrame(
-        [{"model": "gbm", "mae": mae(y_val, y_pred), "rmse": rmse(y_val, y_pred), "mape_%": mape(y_val, y_pred)}]
+        [
+            {
+                "model": "gbm",
+                "mae": mae(y_val, y_pred),
+                "rmse": rmse(y_val, y_pred),
+                "mape_%": mape(y_val, y_pred),
+                "fit_seconds": best_fit_seconds,
+            }
+        ]
     ).set_index("model")
     return results, best_model.feature_importances()
+
+
+def evaluate_neural_model(df: pd.DataFrame) -> pd.DataFrame:
+    """Milestone 8 (optional): small MLP on the same encoded features as the
+    linear model, evaluated the same way (train fit, validation metrics,
+    test untouched). See docs/decisions.md for why MLPRegressor rather than
+    a dedicated deep-learning framework."""
+    feat = build_feature_frame(df)
+    train_feat, val_feat, _test_feat = default_split(feat)
+    X_train, y_train = encode_for_linear_model(train_feat), train_feat["y"]
+    X_val, y_val = encode_for_linear_model(val_feat), val_feat["y"]
+
+    start = time.perf_counter()
+    model = SmallNeuralModel().fit(X_train, y_train)
+    fit_seconds = time.perf_counter() - start
+    y_pred = model.predict(X_val)
+
+    return pd.DataFrame(
+        [
+            {
+                "model": "small_neural_net",
+                "mae": mae(y_val, y_pred),
+                "rmse": rmse(y_val, y_pred),
+                "mape_%": mape(y_val, y_pred),
+                "fit_seconds": fit_seconds,
+            }
+        ]
+    ).set_index("model")
 
 
 def backtest_expanding_window(df: pd.DataFrame, n_folds: int = 12) -> pd.DataFrame:
@@ -174,10 +224,11 @@ def main():
     print(f"Loaded {len(df)} rows: {df.index.min()} to {df.index.max()}")
 
     gbm_results, gbm_importances = evaluate_gbm(df)
+    neural_results = evaluate_neural_model(df)
 
     print("\n=== Validation period (2024-11-27 to 2025-11-26) ===")
-    results = pd.concat([evaluate_baselines(df), evaluate_linear_model(df), gbm_results])
-    print(results.round(1))
+    results = pd.concat([evaluate_baselines(df), evaluate_linear_model(df), gbm_results, neural_results])
+    print(results.round(2))
 
     print("\n=== GBM feature importances ===")
     print(gbm_importances)

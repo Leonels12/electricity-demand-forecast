@@ -102,3 +102,21 @@ while the naive baseline swings wildly depending on which part of the year it's 
 on (expected - it has no way to adapt to e.g. a holiday or a cold snap that doesn't line up
 with "the same weekday last week"). This is exactly the kind of result single-split
 evaluation can hide, and part of why PROJECT.md asks for it.
+
+## Milestone 8 (optional): small neural network
+
+| model | MAE (MW) | RMSE (MW) | MAPE (%) | fit time (s) |
+|---|---|---|---|---|
+| linear | 2035.5 | 2654.9 | 4.0 | 0.13 |
+| **gbm** | **1376.2** | **1816.0** | **2.6** | 1.45 |
+| small_neural_net | 1541.6 | 2047.7 | 2.9 | 26.22 |
+
+A small MLP (one hidden layer of 32 units, one of 16; scikit-learn's `MLPRegressor`; see
+`docs/decisions.md` for why not a dedicated deep-learning framework) on the same features as
+the linear model. It clearly beats the linear model (MAE 1541.6 vs 2035.5) but does **not**
+beat GBM, while taking **~18x longer to train** (26.2s vs 1.45s) on identical data and
+hardware. Honest conclusion for this project: gradient boosting is both more accurate and
+far cheaper to train here - there is no training-cost vs. accuracy trade-off in the neural
+net's favour to report, only a straightforward loss on both axes. Kept in the final
+comparison anyway, exactly to be able to say this plainly rather than omit a model that
+didn't win.

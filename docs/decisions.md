@@ -239,6 +239,28 @@ effect); holidays and cold snaps are both ~20-25% worse than their respective ba
 validation year, and bridge days show no effect at all (4 days) - both flagged explicitly as
 small-sample observations rather than acted on.
 
+## 9. Milestone 8 (optional): small neural network (2026-11-27)
+
+`SmallNeuralModel` in `src/models.py`: scikit-learn's `MLPRegressor` (one hidden layer of 32
+units, one of 16), inputs standardised first, on the same one-hot-encoded features as the
+linear model. **Chose `MLPRegressor` over a dedicated deep-learning framework (PyTorch/
+TensorFlow)** on purpose: scikit-learn is already a project dependency, the brief asks not
+to add libraries without justifying them first, and a small MLP here is meant as a basic
+point of comparison, not a state-of-the-art architecture search.
+
+Honest comparison (validation period, fit time on identical hardware):
+
+| model | MAE | RMSE | fit time |
+|---|---|---|---|
+| linear | 2035.5 | 2654.9 | 0.13s |
+| gbm | 1376.2 | 1816.0 | 1.45s |
+| small_neural_net | 1541.6 | 2047.7 | 26.22s |
+
+The neural net beats the linear model but not GBM, and costs ~18x GBM's training time to get
+there. No trade-off to report in its favour - gradient boosting wins on both accuracy and
+cost for this dataset size/feature set. Reported anyway, per PROJECT.md's "compare honestly,
+including training cost," rather than silently dropped for not winning.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests
