@@ -77,6 +77,17 @@ def mape(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     return float(np.mean(np.abs((y_true - y_pred) / y_true)) * 100)
 
 
+def expanding_window_fold_boundaries(
+    start: pd.Timestamp, end: pd.Timestamp, n_folds: int = 12
+) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    """Split [start, end] into n_folds consecutive, equal-length,
+    non-overlapping chunks (by calendar time, not row count). Used to
+    backtest with an expanding training window: fold k's "test" chunk is
+    always evaluated using everything strictly before it as training data."""
+    edges = pd.date_range(start, end, periods=n_folds + 1)
+    return [(edges[i], edges[i + 1] - pd.Timedelta(hours=1)) for i in range(n_folds)]
+
+
 def errors_by_group(y_true: pd.Series, y_pred: pd.Series, group: pd.Series) -> pd.DataFrame:
     """MAE/RMSE broken down by an arbitrary grouping key (hour of day,
     weekday/weekend, holiday, ...), for the error-analysis milestone."""

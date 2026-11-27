@@ -211,6 +211,24 @@ plain calendar features), `is_holiday` is least important by split count alone, 
 given how rare holidays are - revisited properly, by held-out holiday performance rather
 than split count, in the error-analysis milestone. Full table in `docs/results.md`.
 
+## 7. Milestone 6: expanding-window backtest (2026-11-27)
+
+`src.evaluate.expanding_window_fold_boundaries` splits a date range into n equal-length,
+non-overlapping chunks; `src.run.backtest_expanding_window` uses it to replace the single
+validation split with 12 folds across the validation year, each trained on an **expanding**
+window (fold k's training data = everything strictly before fold k, so fold 12's training
+window is nearly the whole train+val history, fold 1's is just the original train set).
+Hyperparameters are not re-tuned per fold - they stay fixed at milestone 5's choice, only the
+training window grows. Re-tuning 12x for a "light tuning" step wasn't worth the runtime.
+Still never touches the test period.
+
+Result: confirms the single-split numbers were representative (means close to the
+milestone 3-5 single-split values), but surfaces something the single split couldn't:
+**spread**. same_hour_last_week's MAE std across folds (945 MW) is ~4x GBM's (254 MW) - GBM
+is not only more accurate on average but far more consistent month-to-month, while the naive
+baseline is highly sensitive to which part of the year it's asked to predict. Full numbers
+in `docs/results.md`.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests

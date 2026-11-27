@@ -7,7 +7,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.evaluate import default_split, mae, mape, rmse
+from src.evaluate import (
+    SPLIT_TEST_START,
+    SPLIT_VAL_START,
+    default_split,
+    expanding_window_fold_boundaries,
+    mae,
+    mape,
+    rmse,
+)
 from src.features import build_feature_frame, encode_for_linear_model
 from src.models import (
     GradientBoostingModel,
@@ -111,6 +119,56 @@ def evaluate_gbm(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     return results, best_model.feature_importances()
 
 
+def backtest_expanding_window(df: pd.DataFrame, n_folds: int = 12) -> pd.DataFrame:
+    """
+    Milestone 6: replace the single train/val split with an expanding-window
+    backtest - n_folds consecutive chunks of the validation period, each
+    trained on everything strictly before it (so fold 2's training window
+    includes fold 1's data, fold 3's includes folds 1+2, etc.) rather than
+    one fixed train/val cut. Still never touches the test period.
+
+    Hyperparameters are NOT re-tuned per fold (that stayed fixed from
+    milestone 5's single validation split) - only the training window
+    expands. Re-tuning per fold would multiply runtime for little benefit
+    here and isn't what "tune lightly" was asking for.
+    """
+    feat = build_feature_frame(df)
+    val_start = pd.Timestamp(SPLIT_VAL_START, tz="UTC")
+    val_end = pd.Timestamp(SPLIT_TEST_START, tz="UTC") - pd.Timedelta(hours=1)
+    folds = expanding_window_fold_boundaries(val_start, val_end, n_folds=n_folds)
+
+    records = []
+    for fold_start, fold_end in folds:
+        train_feat = feat.loc[feat.index < fold_start]
+        test_feat = feat.loc[(feat.index >= fold_start) & (feat.index <= fold_end)]
+        if test_feat.empty:
+            continue
+        X_train, y_train = train_feat.drop(columns="y"), train_feat["y"]
+        X_test, y_test = test_feat.drop(columns="y"), test_feat["y"]
+
+        preds = {
+            "same_hour_last_week": naive_same_hour_last_week(df["load_mw"]).loc[test_feat.index],
+            "linear": LinearModel()
+            .fit(encode_for_linear_model(train_feat), y_train)
+            .predict(encode_for_linear_model(test_feat)),
+            "gbm": GradientBoostingModel(num_leaves=63, learning_rate=0.03, n_estimators=500)
+            .fit(X_train, y_train)
+            .predict(X_test),
+        }
+        for model_name, y_pred in preds.items():
+            records.append(
+                {
+                    "fold_start": fold_start.date(),
+                    "model": model_name,
+                    "mae": mae(y_test, y_pred),
+                    "rmse": rmse(y_test, y_pred),
+                }
+            )
+        print(f"  backtested fold starting {fold_start.date()}")
+
+    return pd.DataFrame(records)
+
+
 def main():
     df = load_clean_data()
     print(f"Loaded {len(df)} rows: {df.index.min()} to {df.index.max()}")
@@ -123,6 +181,11 @@ def main():
 
     print("\n=== GBM feature importances ===")
     print(gbm_importances)
+
+    print("\n=== Expanding-window backtest (12 folds across the validation year) ===")
+    backtest_df = backtest_expanding_window(df)
+    summary = backtest_df.groupby("model")[["mae", "rmse"]].agg(["mean", "std"])
+    print(summary.round(1))
 
 
 if __name__ == "__main__":

@@ -79,3 +79,26 @@ milestone, not just from this count).
 
 GBM cuts MAE from 2035.5 (linear) to 1376.2 MW (-32%), the biggest single improvement in the
 project so far.
+
+## Milestone 6: expanding-window backtest
+
+Single train/val split replaced with 12 consecutive ~30-day folds spanning the validation
+year, each trained on an expanding window (everything strictly before the fold). Same
+hyperparameters as milestone 5 throughout (not re-tuned per fold). `same_hour_yesterday` and
+`seasonal_average` dropped from this table - already clearly worse on the single split, not
+worth 12x the backtest runtime to confirm again.
+
+| model | MAE mean | MAE std | RMSE mean | RMSE std |
+|---|---|---|---|---|
+| same_hour_last_week | 2647.4 | 945.0 | 3751.1 | 1532.8 |
+| linear | 2032.0 | 383.5 | 2609.0 | 498.7 |
+| **gbm** | **1373.2** | **254.1** | **1779.4** | **366.0** |
+
+**Reading this:** the single-split numbers (milestone 3-5) turn out to be representative of
+the mean - no model's single-split number was a lucky/unlucky fluke. The more interesting
+finding is the **spread**: the baseline's error std (945 MW) is nearly 4x the GBM's (254 MW).
+GBM isn't just more accurate on average, it is also far more *consistent* month to month,
+while the naive baseline swings wildly depending on which part of the year it's evaluated
+on (expected - it has no way to adapt to e.g. a holiday or a cold snap that doesn't line up
+with "the same weekday last week"). This is exactly the kind of result single-split
+evaluation can hide, and part of why PROJECT.md asks for it.
