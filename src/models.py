@@ -4,8 +4,11 @@ reason to hide the baseline."""
 
 from __future__ import annotations
 
+import lightgbm as lgb
 import pandas as pd
 from sklearn.linear_model import LinearRegression
+
+CATEGORICAL_FEATURES = ["hour", "weekday", "month", "is_holiday"]
 
 
 def naive_same_hour_yesterday(load: pd.Series) -> pd.Series:
@@ -72,3 +75,36 @@ class LinearModel:
 
     def predict(self, X: pd.DataFrame) -> pd.Series:
         return pd.Series(self.model.predict(X), index=X.index)
+
+
+class GradientBoostingModel:
+    """LightGBM over the raw (not one-hot-encoded) feature frame from
+    src.features - trees split on raw values directly, and hour/weekday/
+    month/is_holiday are declared as categorical so LightGBM treats them as
+    unordered groups rather than an ordinal scale (hour 23 is not "more"
+    than hour 0)."""
+
+    def __init__(self, **lgb_params):
+        params = dict(n_estimators=200, learning_rate=0.05, num_leaves=31, random_state=0, verbosity=-1)
+        params.update(lgb_params)
+        self.model = lgb.LGBMRegressor(**params)
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> "GradientBoostingModel":
+        X = X.copy()
+        for col in CATEGORICAL_FEATURES:
+            if col in X.columns:
+                X[col] = X[col].astype("category")
+        self.model.fit(X, y, categorical_feature=[c for c in CATEGORICAL_FEATURES if c in X.columns])
+        return self
+
+    def predict(self, X: pd.DataFrame) -> pd.Series:
+        X = X.copy()
+        for col in CATEGORICAL_FEATURES:
+            if col in X.columns:
+                X[col] = X[col].astype("category")
+        return pd.Series(self.model.predict(X), index=X.index)
+
+    def feature_importances(self) -> pd.Series:
+        return pd.Series(
+            self.model.feature_importances_, index=self.model.feature_name_
+        ).sort_values(ascending=False)

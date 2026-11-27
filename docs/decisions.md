@@ -191,6 +191,26 @@ order - required for a fitted linear model to apply consistently across splits.
 Result (validation period): linear model MAE 2035.5 / RMSE 2654.9 / MAPE 4.0%, beating the
 best baseline (same_hour_last_week, MAE 2649) by ~23% on MAE. Full table in `docs/results.md`.
 
+## 6. Milestone 5: gradient boosting (2026-11-27)
+
+`GradientBoostingModel` in `src/models.py` wraps `lightgbm.LGBMRegressor`, fed the raw
+(not one-hot) feature frame from `src.features`, with `hour`/`weekday`/`month`/`is_holiday`
+declared as pandas `category` dtype so LightGBM treats them as unordered groups (splits like
+"is this one of {Sat, Sun}?" rather than assuming weekday 6 > weekday 0 means anything).
+
+**Light tuning** (`src.run.evaluate_gbm`): 4 hand-picked `(num_leaves, learning_rate,
+n_estimators)` combinations, each fit on train and scored on validation MAE; the best is
+kept. A manual grid rather than an automated tuner (optuna etc.), since the brief asks for
+"tune lightly" and simple/readable code, and introducing a new tuning library wasn't asked
+for. Selection happens entirely on validation - test is still untouched.
+
+Result: MAE 1376.2 / RMSE 1816.0 / MAPE 2.6% - the best model so far by a wide margin
+(-32% MAE vs. the linear model, -48% vs. the best baseline). Feature importances pass a
+sanity check: the two load lags matter most, temperature is a clear third (ahead of the
+plain calendar features), `is_holiday` is least important by split count alone, plausible
+given how rare holidays are - revisited properly, by held-out holiday performance rather
+than split count, in the error-analysis milestone. Full table in `docs/results.md`.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests

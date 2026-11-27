@@ -41,3 +41,41 @@ the best baseline. The bigger RMSE improvement than MAE improvement suggests it'
 particularly better at avoiding the baselines' largest errors (e.g. the "same hour
 yesterday"/"last week" baselines have no way to react to an actual temperature swing or a
 holiday that doesn't fall on the same weekday pattern as last week).
+
+## Milestone 5: gradient boosting (LightGBM)
+
+| model | MAE (MW) | RMSE (MW) | MAPE (%) |
+|---|---|---|---|
+| same_hour_yesterday | 3877.1 | 5770.6 | 7.4 |
+| same_hour_last_week | 2649.0 | 4029.1 | 5.1 |
+| seasonal_average | 5045.6 | 6148.8 | 10.0 |
+| linear | 2035.5 | 2654.9 | 4.0 |
+| **gbm** | **1376.2** | **1816.0** | **2.6** |
+
+Best of 4 manually-tried hyperparameter combinations, selected on validation MAE:
+`num_leaves=63, learning_rate=0.03, n_estimators=500` (full grid and selection code in
+`src.run.evaluate_gbm`).
+
+**Feature importances** (LightGBM split-count importance, higher = used in more tree splits):
+
+| feature | importance |
+|---|---|
+| lag_24h_load | 7361 |
+| lag_168h_load | 6393 |
+| lag_24h_temp | 4817 |
+| hour | 4047 |
+| weekday | 3506 |
+| month | 3365 |
+| is_holiday | 1511 |
+
+**Sanity check:** the two load lags dominate, which is expected - yesterday's and last
+week's load at the same hour are the single most informative things we have. Temperature is
+a close third, more important than the plain calendar features, which also makes sense
+(temperature carries more fine-grained day-to-day signal than a coarse hour/weekday/month
+bucket). `is_holiday` is least important, which is plausible too: holidays are a small
+fraction of all days, so there are fewer opportunities for the model to split on it, even if
+it matters a lot on the days it does apply to (checked properly in the error-analysis
+milestone, not just from this count).
+
+GBM cuts MAE from 2035.5 (linear) to 1376.2 MW (-32%), the biggest single improvement in the
+project so far.

@@ -10,6 +10,7 @@ import pandas as pd
 from src.evaluate import default_split, mae, mape, rmse
 from src.features import build_feature_frame, encode_for_linear_model
 from src.models import (
+    GradientBoostingModel,
     LinearModel,
     SeasonalAverageBaseline,
     naive_same_hour_last_week,
@@ -72,13 +73,56 @@ def evaluate_linear_model(df: pd.DataFrame) -> pd.DataFrame:
     ).set_index("model")
 
 
+def evaluate_gbm(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """
+    Light hyperparameter search for LightGBM, selected on the VALIDATION
+    set only (never test, same rule as every other model). A small, readable
+    manual grid rather than an automated search tool, per PROJECT.md section
+    8 ("prefer simple, readable code" / "do not add libraries ... I did not
+    ask for" - no optuna/hyperopt etc. for a handful of candidates).
+
+    Returns the metrics row for the best candidate and its feature
+    importances (for a sanity check, milestone 5).
+    """
+    feat = build_feature_frame(df)
+    train_feat, val_feat, _test_feat = default_split(feat)
+    X_train, y_train = train_feat.drop(columns="y"), train_feat["y"]
+    X_val, y_val = val_feat.drop(columns="y"), val_feat["y"]
+
+    candidates = [
+        dict(num_leaves=15, learning_rate=0.05, n_estimators=200),
+        dict(num_leaves=31, learning_rate=0.05, n_estimators=200),
+        dict(num_leaves=31, learning_rate=0.05, n_estimators=500),
+        dict(num_leaves=63, learning_rate=0.03, n_estimators=500),
+    ]
+
+    best_mae, best_model, best_params = None, None, None
+    for params in candidates:
+        model = GradientBoostingModel(**params).fit(X_train, y_train)
+        candidate_mae = mae(y_val, model.predict(X_val))
+        if best_mae is None or candidate_mae < best_mae:
+            best_mae, best_model, best_params = candidate_mae, model, params
+
+    print(f"GBM: best params on validation = {best_params}")
+    y_pred = best_model.predict(X_val)
+    results = pd.DataFrame(
+        [{"model": "gbm", "mae": mae(y_val, y_pred), "rmse": rmse(y_val, y_pred), "mape_%": mape(y_val, y_pred)}]
+    ).set_index("model")
+    return results, best_model.feature_importances()
+
+
 def main():
     df = load_clean_data()
     print(f"Loaded {len(df)} rows: {df.index.min()} to {df.index.max()}")
 
+    gbm_results, gbm_importances = evaluate_gbm(df)
+
     print("\n=== Validation period (2024-11-27 to 2025-11-26) ===")
-    results = pd.concat([evaluate_baselines(df), evaluate_linear_model(df)])
+    results = pd.concat([evaluate_baselines(df), evaluate_linear_model(df), gbm_results])
     print(results.round(1))
+
+    print("\n=== GBM feature importances ===")
+    print(gbm_importances)
 
 
 if __name__ == "__main__":
