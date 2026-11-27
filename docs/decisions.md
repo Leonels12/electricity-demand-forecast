@@ -229,6 +229,16 @@ is not only more accurate on average but far more consistent month-to-month, whi
 baseline is highly sensitive to which part of the year it's asked to predict. Full numbers
 in `docs/results.md`.
 
+## 8. Milestone 7: error analysis (2026-11-27)
+
+Full write-up in `docs/error_analysis.md` (plots in `docs/figures/04_error_by_hour.png`,
+`05_error_by_daytype.png`, `06_error_cold_snap.png`). Headline findings on the GBM model,
+validation period: error is ~65% higher at midday than overnight (large, well-supported
+effect); holidays and cold snaps are both ~20-25% worse than their respective baselines
+(moderate samples); DST transition days are ~26% worse but on only 2 calendar days in the
+validation year, and bridge days show no effect at all (4 days) - both flagged explicitly as
+small-sample observations rather than acted on.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests
