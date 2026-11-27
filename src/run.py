@@ -1,6 +1,8 @@
-"""Entry point. Run with `python src/run.py` (see README for the full
-reproduce steps). Each milestone adds a step here; nothing is removed, so
-this file is always the current state of the whole pipeline.
+"""Entry point for the whole pipeline. Run from the repo root with
+`python -m src.run` (see README for the full reproduce steps).
+
+Order: tune/evaluate every model on the validation year, backtest across that
+year, then touch the test year exactly once at the end.
 """
 
 import time
@@ -20,6 +22,7 @@ from src.evaluate import (
 )
 from src.features import build_feature_frame, encode_for_linear_model
 from src.models import (
+    GBM_SELECTED_PARAMS,
     GradientBoostingModel,
     LinearModel,
     SeasonalAverageBaseline,
@@ -137,6 +140,9 @@ def evaluate_gbm(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
             best_mae, best_model, best_params, best_fit_seconds = candidate_mae, model, params, fit_seconds
 
     print(f"GBM: best params on validation = {best_params}")
+    if best_params != GBM_SELECTED_PARAMS:
+        print(f"WARNING: this differs from the frozen GBM_SELECTED_PARAMS {GBM_SELECTED_PARAMS} "
+              "used by the backtest and the final test evaluation - update src/models.py.")
     y_pred = best_model.predict(X_val)
     results = pd.DataFrame(
         [
@@ -212,7 +218,7 @@ def backtest_expanding_window(df: pd.DataFrame, n_folds: int = 12) -> pd.DataFra
             "linear": LinearModel()
             .fit(encode_for_linear_model(train_feat), y_train)
             .predict(encode_for_linear_model(test_feat)),
-            "gbm": GradientBoostingModel(num_leaves=63, learning_rate=0.03, n_estimators=500)
+            "gbm": GradientBoostingModel(**GBM_SELECTED_PARAMS)
             .fit(X_train, y_train)
             .predict(X_test),
         }
@@ -259,7 +265,7 @@ def final_test_evaluation(df: pd.DataFrame) -> tuple[pd.DataFrame, GradientBoost
         "linear": LinearModel().fit(X_trainval_lin, y_trainval).predict(X_test_lin),
         "small_neural_net": SmallNeuralModel().fit(X_trainval_lin, y_trainval).predict(X_test_lin),
     }
-    gbm = GradientBoostingModel(num_leaves=63, learning_rate=0.03, n_estimators=500).fit(X_trainval, y_trainval)
+    gbm = GradientBoostingModel(**GBM_SELECTED_PARAMS).fit(X_trainval, y_trainval)
     preds["gbm"] = gbm.predict(X_test)
 
     rows = [

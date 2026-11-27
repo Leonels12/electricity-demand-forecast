@@ -12,6 +12,12 @@ from sklearn.preprocessing import StandardScaler
 
 CATEGORICAL_FEATURES = ["hour", "weekday", "month", "is_holiday"]
 
+# The LightGBM hyperparameters picked by the small validation-set grid search in
+# src/run.py:evaluate_gbm. Frozen here so the backtest, the final test
+# evaluation and the error-analysis notebook all use exactly the same model;
+# evaluate_gbm warns if a re-run of the search ever picks something else.
+GBM_SELECTED_PARAMS = dict(num_leaves=63, learning_rate=0.03, n_estimators=500)
+
 
 def naive_same_hour_yesterday(load: pd.Series) -> pd.Series:
     """Predict load at time t as the actual load at t - 24h. Needs no

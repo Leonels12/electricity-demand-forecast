@@ -10,6 +10,10 @@ also clearly beat every baseline, but neither beats gradient boosting; the neura
 at midday than overnight, and 20-25% higher on holidays and on temperature "cold snap" days,
 all discussed in [Error analysis](#error-analysis) below.
 
+> Built with [Claude Code](https://claude.com/claude-code) from a project brief I wrote with
+> AI assistance - what I did and what the AI did is spelled out in
+> [How AI was used](#how-ai-was-used).
+
 ## Problem and scope
 
 **Problem:** forecast hourly German electricity demand (system load) 24 hours ahead,
@@ -47,6 +51,10 @@ Bundesnetzagentur.
 - The data is kept in UTC throughout, specifically to sidestep the daylight-saving
   ambiguity (one repeated local clock hour every October, one skipped every March) at the
   storage level; Berlin local time is only derived from it for calendar features.
+
+![Full load history](docs/figures/01_load_full_history.png)
+![One week including a DST transition](docs/figures/02_load_one_week_dst.png)
+![Load vs temperature](docs/figures/03_load_vs_temperature.png)
 
 ## Method
 
@@ -103,10 +111,6 @@ GBM isn't just more accurate on average - its error is also far more *consistent
 month-to-month (std ~4x smaller than the baseline's), which the single test-set table above
 can't show by itself.
 
-![Full load history](docs/figures/01_load_full_history.png)
-![One week including a DST transition](docs/figures/02_load_one_week_dst.png)
-![Load vs temperature](docs/figures/03_load_vs_temperature.png)
-
 ## Error analysis
 
 Full write-up with hypotheses: [`docs/error_analysis.md`](docs/error_analysis.md). Summary
@@ -151,6 +155,13 @@ over-interpreted.
 
 ## Limitations and next steps
 
+- **Fixed 24h horizon per hour.** Every target hour is predicted from information exactly
+  24h old. A real day-ahead forecast is issued once (e.g. before noon) for all 24 hours of
+  the next day, so its horizons range from about 12h to 36h - the later hours would be
+  somewhat harder than modelled here.
+- **The backtest reuses the validation year.** The GBM hyperparameters were picked on that
+  same year, so the backtest's mean errors are slightly optimistic; its value is the
+  *spread* across folds. The untouched test year is the number to quote.
 - **Temperature is a single Frankfurt station, not a national average**, and is used lagged
   by 24h (an *observed*, not forecast, value) - a real-time system would only have a weather
   forecast for the target hour, not yesterday's true reading. Both are explicit
@@ -166,20 +177,53 @@ over-interpreted.
 
 ## How to reproduce
 
+Requires Python 3.12 (dependency versions are pinned in `requirements.txt`).
+
 ```bash
 python -m venv .venv && source .venv/bin/activate   # or .venv\Scripts\activate on Windows
 pip install -r requirements.txt
-python -m src.run   # first run: downloads + cleans data too; later runs just re-read it
+python -m src.run   # prints every table above; takes ~2 minutes on a laptop
 ```
 
-Three commands end to end, by design. Tests: `pytest tests/`.
+The cleaned dataset (`data/processed/clean_hourly.csv`) is committed, so the run is fully
+offline and reproduces the tables above exactly. Delete that file to re-download and rebuild
+it from SMARD/DWD - note that this pulls data up to the current date, so the test period
+(which runs to the end of the data) and therefore the numbers will change.
 
-## A note on how AI was used
+Tests: `pytest tests/`. Error-analysis figures: `python notebooks/02_error_analysis.py`.
 
-I used an AI coding assistant throughout this project - for the data pipeline, the models,
-the tests, and a first draft of this write-up - working step by step from my own project
-goals and reviewing the output as it went. The reasoning behind each design decision (data
-source choice, how data-quality issues were handled, where the train/val/test boundaries
-fall, what counts as a feature vs. a leak, hyperparameter choices, how to read each result)
-is logged in [`docs/decisions.md`](docs/decisions.md) as it was made, so it can be checked
-and explained rather than taken on faith.
+## Repository layout
+
+```
+src/data.py          download (SMARD, DWD) and cleaning
+src/features.py      calendar, lag and temperature features (24h-lagged, no leakage)
+src/models.py        baselines, linear model, LightGBM, small MLP
+src/evaluate.py      time-based split, metrics, backtest folds
+src/run.py           the whole pipeline: validation -> backtest -> one-time test evaluation
+tests/               no-leakage test, split and metric tests
+notebooks/           data check and error analysis scripts (produce docs/figures/)
+docs/decisions.md    every decision and why, in the order it was made
+docs/results.md      per-milestone results on the validation year
+docs/error_analysis.md
+```
+
+## How AI was used
+
+This project was built with Claude Code (Anthropic's AI coding agent) - every commit in the
+history is co-authored by it. Specifically:
+
+- **My part:** I defined the problem, the scope, the milestones and the evaluation rules (no
+  leakage, time-based splits only, test set touched once, baselines first, report what
+  doesn't work) in a brief I drafted with help from an AI assistant. After the build I read
+  through the code and the docs, and I understand most of it.
+- **Claude Code's part:** all of the code (data download and cleaning, features, models,
+  backtest, tests, analysis scripts), running the analysis against the live SMARD/DWD data,
+  the individual design decisions (logged with their reasoning in
+  [`docs/decisions.md`](docs/decisions.md)), and the first drafts of all docs, including
+  this README.
+- **How it went compared with the plan:** the brief asked for small steps, with me reviewing
+  each diff before the next one. In practice, milestones 1-9 were built in one ~20-minute
+  run (see the commit timestamps), so my review came afterwards, not step by step. An earlier
+  version of this README overstated that; this section corrects it.
+- **What has been checked:** the tests pass, and a fresh environment with the pinned
+  dependencies reproduces every number in the results tables exactly.

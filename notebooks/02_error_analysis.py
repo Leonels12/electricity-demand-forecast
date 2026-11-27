@@ -18,7 +18,7 @@ import pandas as pd
 
 from src.evaluate import default_split
 from src.features import HOLIDAY_SUBDIVISION, build_feature_frame
-from src.models import GradientBoostingModel
+from src.models import GBM_SELECTED_PARAMS, GradientBoostingModel
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG_DIR = ROOT / "docs" / "figures"
@@ -31,7 +31,7 @@ X_train, y_train = train_feat.drop(columns="y"), train_feat["y"]
 X_val, y_val = val_feat.drop(columns="y"), val_feat["y"]
 
 # Same hyperparameters milestone 5 picked on validation - not re-tuned here.
-model = GradientBoostingModel(num_leaves=63, learning_rate=0.03, n_estimators=500).fit(X_train, y_train)
+model = GradientBoostingModel(**GBM_SELECTED_PARAMS).fit(X_train, y_train)
 y_pred = model.predict(X_val)
 
 abs_err = (y_val - y_pred).abs()
