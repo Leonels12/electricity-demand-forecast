@@ -142,6 +142,24 @@ RMSE >= MAE sanity check, and split tests confirming the three periods are conse
 non-overlapping and internally sorted, plus that `time_split` rejects shuffled input and
 rejects invalid (overlapping) boundaries.
 
+## 4. Milestone 3: baselines (2026-11-27)
+
+Implemented in `src/models.py`, evaluated in `src/run.py`. Three baselines, all evaluated
+on the validation period only (test stays untouched until every model is final, rule 7):
+- `same_hour_yesterday`: `load.shift(24)` - no fitting needed.
+- `same_hour_last_week`: `load.shift(24*7)` - no fitting needed.
+- `SeasonalAverageBaseline`: mean load per (Berlin local hour-of-day, Berlin local weekday),
+  fitted on the training period only, then looked up for each validation timestamp. This is
+  the one baseline with a fitted parameter, so it has an explicit `fit`/`predict` split
+  (fit sees only train, predict only ever reads from the fitted table) instead of a one-line
+  shift, to keep train/val separation explicit in code rather than implicit in the formula.
+
+Full numbers in `docs/results.md`. Summary: same_hour_last_week (MAE 2649 MW) clearly beats
+same_hour_yesterday (MAE 3877 MW) and the seasonal average (MAE 5046 MW) - matches the
+expectation that matching weekday-to-weekday matters more than matching yesterday's
+absolute recency. **same_hour_last_week (MAE 2649 / RMSE 4029 / MAPE 5.1%) is the bar every
+later model needs to clearly beat**, per PROJECT.md section 2.
+
 ### Libraries implied directly by the brief (not a new addition, noted for the record)
 
 The brief itself names or clearly implies: pandas/numpy (data handling), requests
